@@ -42,10 +42,6 @@ npm start
 # http://localhost:4200
 ```
 
-Ir a /login y usar eve.holt@reqres.in / cityslicka.
-
-Acceder a /dashboard (protegido). Si no hay token → redirige a /login.
-
 ## Credenciales de prueba
 
 Se usa FakeStoreAPI
