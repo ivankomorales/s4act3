@@ -1,0 +1,24 @@
+<section class="dash">
+  <header>
+    <h2>Dashboard (protegido)</h2>
+    <div class="spacer"></div>
+    <button (click)="logout()" routerLink="/login">Cerrar sesión</button>
+  </header>
+
+  @if (errorMsg) {
+    <p class="error">{{ errorMsg }}</p>
+  }
+
+  @if (posts$ | async; as posts) {
+    <ul class="grid">
+      @for (p of posts; track p.id) {
+        <li>
+          <span class="id">#{{ p.id }}</span>
+          <div class="title">{{ p.title }}</div>
+        </li>
+      }
+    </ul>
+  } @else {
+    <p>Cargando…</p>
+  }
+</section>

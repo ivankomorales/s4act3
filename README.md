@@ -1,59 +1,140 @@
-# S4act3AuthRoutes
+# Base 4.3 — Recuperación de Información y Rutas Protegidas (Angular 18)
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 20.1.6.
+## Objetivo
 
-## Development server
+Implementar un flujo de autenticación con consumo de API, rutas públicas/protegidas, guard y un interceptor JWT con manejo de errores.
 
-To start a local development server, run:
+El sistema debe:
 
-```bash
-ng serve
-```
+- Permitir iniciar sesión con credenciales de demo contra una API externa.
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+- Guardar el token en localStorage.
 
-## Code scaffolding
+- Proteger rutas con un guard (canActivate).
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+- Adjuntar automáticamente el token en cada petición mediante un interceptor.
 
-```bash
-ng generate component component-name
-```
+- Mostrar mensajes de error si la API falla.
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+## Tecnologías / conceptos
 
-```bash
-ng generate --help
-```
+- Angular 18 con Standalone Components
 
-## Building
+- Router → provideRouter(routes)
 
-To build the project run:
+- HTTP → provideHttpClient(withInterceptors(...))
 
-```bash
-ng build
-```
+- Guard de autenticación (canActivateAuth)
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+- Interceptor JWT (authInterceptor)
 
-## Running unit tests
+- Nuevo control de flujo en plantillas: @if, @for
 
-To execute unit tests with the [Karma](https://karma-runner.github.io) test runner, use the following command:
+- Signals (signal) para estado de sesión (opcional)
+
+- Manejo de errores con catchError
+
+## Ejecución
 
 ```bash
-ng test
+npm install
+npm start
+# http://localhost:4200
 ```
 
-## Running end-to-end tests
+Ir a /login y usar eve.holt@reqres.in / cityslicka.
 
-For end-to-end (e2e) testing, run:
+Acceder a /dashboard (protegido). Si no hay token → redirige a /login.
 
-```bash
-ng e2e
+## Credenciales de prueba
+
+Se usa FakeStoreAPI
+para login de ejemplo:
+
+```
+username: mor_2314
+password: 83r5^_
 ```
 
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
+## Flujo principal
 
-## Additional Resources
+- Ir a /login, ingresar credenciales y recibir un token de la API.
 
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+- El token se guarda en localStorage.
+
+- Acceder a /dashboard (ruta protegida).
+
+  - Si no hay token → redirige automáticamente a /login.
+
+  - Si hay token → se muestra el dashboard con datos de prueba.
+
+- En caso de error en la API, se muestra un mensaje al usuario.
+
+## Servicio de Auth (fragmento)
+
+```
+@Injectable({ providedIn: 'root' })
+export class AuthService {
+  login(credentials: { username: string; password: string }) {
+    return this.http.post<{ token: string }>(
+      `https://fakestoreapi.com/auth/login`,
+      credentials
+    ).pipe(
+      tap(res => localStorage.setItem('token', res.token))
+    );
+  }
+
+  logout() { localStorage.removeItem('token'); }
+  getToken(): string | null { return localStorage.getItem('token'); }
+  isAuthenticated(): boolean { return !!this.getToken(); }
+}
+```
+
+## Guard (fragmento)
+
+```
+export const canActivateAuth: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  if (auth.isAuthenticated()) return true;
+  router.navigate(['/login']);
+  return false;
+};
+```
+
+## Interceptor (fragmento)
+
+```
+export const authInterceptor: HttpInterceptorFn = (req, next) => {
+  const auth = inject(AuthService);
+  const token = auth.getToken();
+
+  const isLogin = req.url.includes('/auth/login'); // no meter token al login
+  const authReq = !isLogin && token
+    ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } })
+    : req;
+
+  return next(authReq);
+};
+```
+
+## Rutas (fragmento)
+
+```
+export const routes: Routes = [
+  { path: '', loadComponent: () => import('./pages/home/home').then(m => m.HomeComponent) },
+  { path: 'login', loadComponent: () => import('./pages/login/login').then(m => m.LoginComponent) },
+  { path: 'dashboard',
+    loadComponent: () => import('./pages/dashboard/dashboard').then(m => m.DashboardComponent),
+    canActivate: [canActivateAuth] },
+  { path: '**', loadComponent: () => import('./pages/not-found/not-found').then(m => m.NotFoundComponent) },
+];
+```
+
+## Manejo de errores de API
+
+En Dashboard se usa catchError para capturar errores de la API y mostrar un mensaje al usuario, en lugar de romper la aplicación.
+
+## Repo
+
+https://github.com/ivankomorales/s4act3
